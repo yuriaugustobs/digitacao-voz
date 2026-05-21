@@ -1,0 +1,412 @@
+
+Plano técnico para recriar localmente uma alternativa pessoal à Wispr Flow
+Resumo executivo
+Fontes primárias usadas nesta análise: [site oficial da Wispr Flow](https://wisprflow.ai/), [página de funcionalidades](https://wisprflow.ai/features), , [página de privacidade e segurança](https://wisprflow.ai/privacy), [página de preços](https://wisprflow.ai/pricing) e a ficha oficial da app Android em português no [Google Play](https://play.google.com/store/apps/details?hl=pt&id=com.wispr.flowapp).
+
+O que a investigação mostra com elevada confiança é que a Wispr Flow não é apenas “speech-to-text”. O produto observável combina: ditado global em qualquer campo de texto; activação por atalho global ou overlay; formatação inteligente; correcção de autocorreções e hesitações (“Backtrack”); dicionário pessoal; snippets; estilos por categoria de app; contexto do ecrã para melhorar precisão; um modo de comandos/reescrita; integração forte com IDEs; histórico local; notas/Scratchpad; sincronização selectiva entre dispositivos; métricas/insights; e, em planos de equipa/empresa, autenticação gerida, conformidade e painéis de administração. 
+
+Há também três conclusões importantes para o plano de recriação. Primeiro, a versão desktop oficial é claramente uma aplicação embalada com Electron: a documentação refere identificadores com.electron.*, endurecimento de segurança próprio do Electron e auto-update baseado em autoUpdater/Squirrel. Segundo, a transcrição oficial acontece na cloud e depende de vários fornecedores de IA e infraestrutura, o que explica a modéstia dos requisitos do cliente oficial; um clone totalmente local exigirá mais CPU/GPU e aceitará algum compromisso entre latência, exactidão e custo. Terceiro, há funcionalidades com estado ambíguo ou parcialmente não publicadas — por exemplo, “Transforms” aparece na página de novidades e no onboarding, mas o artigo específico do help center estava ainda marcado como não publicado; “Focus Mode” aparece como interno; e há documentação de um subsistema de calendário ainda não lançado. 
+
+A recomendação técnica, portanto, não é “copiar” a Wispr Flow, mas construir uma alternativa clean-room, desktop-first e local-first, centrada num subconjunto de maior valor: ditado global, inserção em qualquer app, histórico e notas locais, dicionário/snippets, estilos por contexto de aplicação, “Command Mode” com um LLM local, e integração básica com IDEs. Isso é plenamente viável num portátil moderno ou desktop pessoal. Para um MVP funcional, o horizonte realista é de 4 a 6 semanas; para uma versão robusta e confortável para uso diário, 8 a 12 semanas por um único programador experiente em desktop + Python/ML. Esta estimativa é minha, não do fornecedor.
+
+Evidência observável e inventário funcional
+A tabela seguinte consolida o inventário de funcionalidades explicitamente observáveis no site, páginas oficiais e help center. Quando um detalhe não é directamente observável, eu marco-o como não especificado e proponho a alternativa mais razoável para a recriação local. 
+
+Área	O que está directamente observável	Fluxo do utilizador observado	Implicação para o clone local
+Onboarding e conta	Login via browser no desktop; login com Google, Apple, Microsoft, email/password e SSO empresarial; verificação de email; PKCE e sessão com expiração	Instalar → autenticar → conceder permissões → escolher atalho/microfone/idiomas → fazer tutorial	Para uso pessoal local, recomendo sem OAuth no MVP: perfil local único + export/import. SSO e multiutilizador podem ficar fora de escopo
+Ditado global no desktop	Atalho global, barra/Flow Bar, ditado push-to-talk e mãos-livres; inserção em qualquer campo de texto; fallback para clipboard	Focar um campo → premir atalho → falar → largar → texto é colado	Este é o núcleo do clone; requer hotkeys globais e acessibilidade/UI automation
+iPhone	Teclado/app de voz, notas, widgets de lock screen, Control Center, Spotlight, atalhos Siri	Abrir nota/campo → tocar no microfone → ditar → inserir/guardar	Fora do escopo inicial se o objectivo é “uso no computador”; pode ser fase posterior
+Android	“Flow Bubble” com overlay, serviço de acessibilidade, inserção em apps, resposta em notificações, squeeze/hold, snooze, clipboard fallback	Tocar num campo → aparece bubble → tocar/segurar → falar → inserir	Se quiseres uma réplica Android, a arquitectura é distinta e mais cara; eu deixaria para fase posterior
+Smart Formatting e Backtrack	Pontuação automática, listas, capitalização contextual, remoção de filler words, autocorreção mid-sentence	O utilizador fala naturalmente; o texto sai “polido” sem comandos artificiais	No clone local, recomenda-se pipeline híbrido: regras rápidas + LLM opcional
+Dicionário pessoal	Entradas manuais, correcção de grafias erradas, importação CSV, sincronização	Adicionar palavra/termo → ditado passa a reconhecê-lo melhor	Muito valioso; deve entrar cedo no MVP
+Snippets	Gatilho falado expande bloco de texto; filtros pessoais/equipa; importação JSON; prioridade das entradas pessoais	Dizer “a minha assinatura” → o texto longo é inserido	Fácil de implementar e com grande valor prático
+Styles	Perfis de tom por categoria de app; categorias Personal/Work/Email/Other; inglês apenas	Ditado em email sai formal; em mensagem sai casual	No clone local, eu implementaria primeiro apenas 3 presets: formal, neutro, casual
+Context Awareness	Leitura limitada do contexto visível; nomes próprios, destinatários e placeholder awareness; limites de leitura	Flow adapta capitalização/tom/proper nouns ao que está no ecrã	Viável localmente com macOS Accessibility / Windows UIA; deve ter limites estritos e opção “off”
+Command Mode	Selecção de texto → atalho próprio → instrução falada → substituição inline	Seleccionar texto → dizer “torna isto mais conciso”	Funcionalidade premium, mas muito replicável com LLM local
+Transforms / polish	Evidência contraditória: aparece em onboarding/novidades, mas artigo dedicado estava não publicado	“Reveal edit”, diffs e transformação posterior ao ditado	Tratar como parcialmente especificado; no clone pode ser fundido com Command Mode + auto-polish
+IDE / Vibe Coding	Reconhecimento de variáveis, classes e funções; tagging de ficheiros; leitura do editor via modo screen reader; suporte a linguagens específicas	Ditar num IDE → símbolos existentes são reconhecidos e formatados	Excelente diferenciador; eu faria versão básica para VS Code/Cursor só depois do MVP
+Scratchpad / Notes	Janela/notepad local com autosave, tabs, histórico, diffs, imagens inline, sync; no iOS, notas dedicadas	Se a colagem falhar, o texto vai para Scratchpad; o utilizador continua a editar	Recomendado para o clone logo após o MVP: reduz fricção e cobre falhas de inserção
+Insights / Voice Profile / streaks	Estatísticas, leaderboard, perfil de voz; alguns elementos são locais, outros sincronizados	O sistema mostra WPM, palavras, streaks, “persona”	Para uso pessoal local, implementar só métricas simples; leaderboard e social são desnecessários
+Equipa / admin / empresa	Facturação centralizada, papéis, SSO, SCIM, allowlist IP, controlos de retenção	Admin gere membros e billing em portal próprio	Fora de escopo para uso pessoal; basta deixar pontos de extensão
+
+Em termos de UI/UX, a aplicação observável organiza-se num conjunto coerente de componentes: barra/indicador central de ditado no desktop; ícone de menu bar/system tray; Hub com layout de duas colunas; sidebars para dicionário, snippets, estilos e notas; notificações contextuais; diffs de “polish”; bubble Android; e widgets/atalhos iOS. Isso sugere uma UI com forte ênfase em estado global, baixa latência visual e minimização de foco perdido. 
+
+Componente de UI	O que se vê na documentação oficial	Recomendação para a tua recriação
+Indicador de estado / Flow Bar	Barra flutuante com idioma, estado de escuta e alguns atalhos	Implementar overlay discreto no centro do ecrã, sempre-on-top, com estados Idle / Listening / Processing / Inserted / Error
+Hub	“Home base” com histórico, estatísticas, dicionário, snippets, estilos, insights	Um dashboard React simples com sidebar e pesquisa global
+Notifications	Alertas de microfone, rede, transform ready, incidentes, trial	Notificações locais do SO + toasts in-app
+Editor de notas	Notas com autosave, pesquisa, tabs, versões	Editor rich-text leve; Markdown opcional, mas não obrigatório no MVP
+UI de permissões	Passos claros para microfone, acessibilidade, screen capture	Wizard curto por SO com verificações automáticas e botões “Abrir definições”
+Bubble móvel	Overlay contextual em Android	Não implementar no primeiro ciclo se o objectivo é o computador
+
+Arquitetura proposta para um clone local
+A arquitectura mais plausível para um clone de uso pessoal, próximo do envelope funcional observado, é desktop shell nativo + serviço local de inferência + armazenamento local. A parte “desktop shell” deve ser executada nativamente porque é ela que precisa de hotkeys globais, permissões de microfone, APIs de acessibilidade e, opcionalmente, captura de ecrã. A parte de inferência pode viver num processo Python local ou, em alternativa, em contentores apenas para os serviços que não dependem de permissões do sistema operativo. Esta recomendação é coerente com o facto de o produto oficial desktop ser claramente uma app Electron empacotada, com perfis PKG/MSI, autoUpdater, bundle com.electron.* e endurecimento de segurança do Electron. 
+
+Utilizador
+
+Shell Desktop\nElectron ou Tauri
+
+Captura de áudio\nhotkey global
+
+Contexto da app activa\nAccessibility/UIA
+
+Pipeline local
+
+VAD + segmentação
+
+ASR local
+
+Limpeza rápida\nregras + dicionário + snippets
+
+Transformação opcional\nLLM local
+
+Adaptador de inserção\npaste / accessibility
+
+Campo de texto alvo
+
+SQLite local
+
+Histórico / notas / definições
+
+Exportação opcional
+
+
+
+Exibir código
+Para a stack, eu recomendaria o seguinte desenho:
+
+Camada	O que é observável na Flow	O que eu recomendo para o teu clone	Razão
+Shell desktop	Observado: Electron no desktop 
+Recomendado: Electron + React + TypeScript + Vite	Fica mais próximo da semântica do original e simplifica overlays, auto-update futuro e empacotamento
+Alternativa shell	Não especificado	Tauri + React	Menor pegada em RAM/CPU; eu escolheria Tauri se o teu foco for eficiência e não máxima proximidade
+Backend local	Não especificado	FastAPI + Python	Melhor ergonomia para ASR, VAD, regras linguísticas e LLMs locais
+ASR	Observado no SaaS: pipeline em Baseten / ASR cloud 
+faster-whisper ou whisper.cpp	São as duas opções mais maduras para local-first
+Reescrita/Command Mode	Observado: OpenAI, Anthropic, Cerebras, Fireworks AI, OpenRouter usados no produto cloud 
+Ollama ou llama.cpp com um modelo instruct 7B/8B	Evita dependência de cloud, mantém privacidade e custo recorrente ~0
+Armazenamento	Observado: histórico local por dispositivo + cloud para alguns dados/sync 
+SQLite local + ficheiros para áudio bruto	Muito suficiente para uso pessoal
+Sync	Observado: sync selectivo entre dispositivos 
+Export/import manual no MVP; sync opcional posterior	Reduz muito a complexidade inicial
+Auth	Observado: OAuth/SSO/email 
+Sem auth no MVP; perfil local único	Para utilização pessoal não compensa a complexidade
+Analytics	Observado: PostHog/Segment/Sentry/Firebase/AppsFlyer 
+Nenhuma telemetria por defeito	Mais privado e mais simples
+
+A API local pode ser deliberadamente pequena. Um desenho simples, mas suficiente, seria este:
+
+Endpoint	Método	Função
+/health	GET	saúde do serviço local
+/session/start	POST	cria sessão de ditado e fixa modo/língua/app alvo
+/session/chunk	POST	recebe chunk PCM/Opus do áudio
+/session/stop	POST	fecha sessão e devolve transcript final + metadados
+/transform	POST	recebe texto + prompt preset/custom e devolve versão reescrita
+/dictionary	GET/POST/PUT/DELETE	gerir palavras e regras de substituição
+/snippets	GET/POST/PUT/DELETE	gerir expansões
+/notes	GET/POST/PUT/DELETE	gerir Scratchpad/notas
+/history	GET	histórico local
+/settings	GET/PUT	preferências locais
+
+O modelo de dados também deve ser intencionalmente simples. Para uma app pessoal, eu usaria:
+
+Modelo	Campos mínimos	Notas
+dictation_session	id, started_at, ended_at, app_name, window_title, mode, language, state	sessão efémera de ditado
+transcript	id, session_id, raw_text, cleaned_text, inserted_text, latency_ms, copied_fallback, audio_path	guarda versões do texto
+dictionary_entry	id, phrase, correction_from, starred, source	para vocabulário e correcções
+snippet	id, trigger, expansion, scope, updated_at	snippets pessoais; scope=personal no MVP
+style_profile	id, category, preset, custom_prompt	Personal / Work / Email / Other
+command_preset	id, name, instruction, hotkey	“mais conciso”, “mais formal”, “em lista”, etc.
+note	id, title, body_md, body_plain, pinned, updated_at	Scratchpad/notas
+setting	key, value	retenção, privacidade, som, microfone, modelos, etc.
+
+O pipeline de ML/IA, para reproduzir o comportamento mais valorizado, deve ser híbrido e não puramente LLM:
+
+Captura de áudio mono 16 kHz.
+VAD/segmentação curta para detectar início/fim de fala.
+ASR local com timestamps e, se possível, parciais.
+Regras rápidas para fillers, repetições óbvias, autocorreções do tipo “às 17… não, às 18”.
+Aplicação de dicionário e snippets.
+Camada de formatação contextual: capitalização, pontuação, listas, espaços.
+Só depois, uma etapa opcional de reescrita (“Command Mode”, estilos, polimento).
+Adaptação de inserção por SO/janela alvo.
+Isto replica melhor o envelope observado: a documentação refere transcrição em tempo real, Smart Formatting, Backtrack, estilos e AI commands como camadas distintas, não como uma única caixa negra. 
+
+Prompts exactos da Wispr Flow são não especificados publicamente. Para o clone local, proponho prompts curtos, controlados e previsíveis, por exemplo:
+
+text
+Copiar
+SYSTEM:
+És um editor de ditado. Mantém o sentido exacto.
+Remove fillers óbvios, resolve autocorreções imediatas, preserva nomes próprios,
+não inventes factos e não acrescentes conteúdo novo.
+
+STYLE=FORMAL:
+Reescreve para um registo profissional e claro.
+
+STYLE=CASUAL:
+Mantém naturalidade, frases curtas, tom directo.
+
+COMMAND=MAKE_CONCISE:
+Reduz redundância sem perder significado.
+
+COMMAND=TURN_TO_LIST:
+Se houver enumeração implícita, converte para lista numerada.
+Este tipo de prompt é suficientemente robusto para uso pessoal, sem depender de engenharia de prompt opaca.
+
+Plano de implementação
+O plano abaixo prioriza valor real para uso diário e respeita a fronteira legal mais segura: recriação por observação de comportamento, sem descompilar binários, sem interceptar tráfego privado e sem reutilizar materiais proprietários. Muitas capacidades “enterprise” do produto observado não fazem sentido num clone pessoal, por isso devem ser adiadas ou omitidas.
+
+Semana 1\nBootstrap + shell desktop
+
+Semana 2\nÁudio + hotkeys + ASR
+
+Semana 3\nInserção global + clipboard fallback
+
+Semana 4\nDicionário + snippets + formatação
+
+Semana 5\nScratchpad + histórico + retenção
+
+Semana 6\nCommand Mode + estilos
+
+Semanas 7 a 8\nContexto por app + IDE básico
+
+Semanas 9 a 12\nEmpacotamento, QA e hardening
+
+
+
+Exibir código
+Marco	Entregáveis	Tempo estimado	Dificuldade
+Bootstrap	monorepo, Electron/React, FastAPI, SQLite, scripts de dev	2 a 3 dias	Baixa
+Núcleo de áudio	hotkeys globais, captação de áudio, VAD, ASR local, resultado em janela de teste	4 a 6 dias	Média
+Inserção global	colagem no campo activo, clipboard fallback, tratamento de foco, atalhos cancel/stop	4 a 6 dias	Alta
+Personalização base	dicionário, snippets, import/export local, regras de correcção	3 a 5 dias	Média
+Smart Formatting	pontuação, listas, capitalização contextual, backtrack simples	4 a 6 dias	Média/Alta
+Scratchpad	notas locais, autosave, histórico, recuperação quando a colagem falha	3 a 5 dias	Média
+Command Mode	seleccionar texto, atalho dedicado, reescrita via LLM local, diffs	5 a 7 dias	Alta
+Context awareness	detectar app activa, categorias Personal/Work/Email/Other, aplicar estilo	4 a 6 dias	Alta
+IDE mode	VS Code/Cursor básico, nomes de ficheiro, reconhecimento simples de símbolos	4 a 8 dias	Alta
+Packaging e hardening	builds macOS/Windows, instalador, retenção, logs, testes	5 a 8 dias	Média/Alta
+
+O meu plano recomendado, por prioridade, é este:
+
+Fase MVP
+
+Desktop apenas.
+Hotkey global.
+ASR local.
+Colagem no campo activo.
+Clipboard fallback.
+Histórico local.
+Dicionário.
+Snippets.
+Scratchpad simples.
+Modo local-only sem qualquer telemetria.
+Fase útil para uso diário
+
+Smart Formatting.
+Styles por categoria de app.
+Command Mode.
+Gestão de microfone e dispositivos externos.
+Export/import JSON/CSV.
+Retenção 24h / 14 dias / nunca guardar.
+Fase diferenciadora
+
+Context awareness.
+Integração básica com IDE.
+Diff viewer.
+Model routing automático CPU/GPU.
+Sync manual entre computadores.
+Os comandos iniciais que eu usaria são estes:
+
+bash
+Copiar
+# frontend / shell
+npm create vite@latest flow-local -- --template react-ts
+cd flow-local
+npm i electron electron-builder concurrently wait-on react-router-dom zustand zod
+
+# backend
+python -m venv .venv
+# macOS / Linux:
+source .venv/bin/activate
+# Windows PowerShell:
+# .venv\Scripts\Activate.ps1
+
+pip install fastapi "uvicorn[standard]" sqlmodel aiosqlite pydantic-settings \
+    faster-whisper sounddevice webrtcvad rapidfuzz python-multipart
+
+# LLM local opcional
+# instalar Ollama separadamente no host
+
+# scripts de execução
+npm run dev
+uvicorn app.main:app --reload --port 8787
+Configuração mínima do backend:
+
+env
+Copiar
+FLOW_LOCAL_ONLY=true
+FLOW_DB_URL=sqlite+aiosqlite:///./data/flow.db
+FLOW_AUDIO_DIR=./data/audio
+FLOW_RETENTION_MODE=14d
+FLOW_ENABLE_CONTEXT=true
+FLOW_ENABLE_SCREEN_CAPTURE=false
+FLOW_ASR_ENGINE=faster-whisper
+FLOW_ASR_MODEL=distil-large-v3
+FLOW_LLM_PROVIDER=ollama
+FLOW_LLM_MODEL=qwen2.5:7b-instruct-q4_K_M
+FLOW_DEFAULT_LANGUAGE=pt
+E um docker-compose.yml razoável para os componentes que podem estar em contentores:
+
+yaml
+Copiar
+services:
+  api:
+    build: ./backend
+    ports:
+      - "8787:8787"
+    environment:
+      FLOW_DB_URL: sqlite+aiosqlite:///./data/flow.db
+      FLOW_AUDIO_DIR: /app/data/audio
+      FLOW_LOCAL_ONLY: "true"
+      FLOW_ASR_ENGINE: faster-whisper
+      FLOW_ASR_MODEL: distil-large-v3
+      FLOW_LLM_PROVIDER: ollama
+      FLOW_LLM_MODEL: qwen2.5:7b-instruct-q4_K_M
+    volumes:
+      - ./data:/app/data
+
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama:/root/.ollama
+
+volumes:
+  ollama:
+Nota importante: o shell desktop, as permissões do microfone, a acessibilidade e a inserção global devem correr nativamente no host. Em macOS e Windows, essas partes não devem ser “enfiadas” num contentor. Esta conclusão não vem de uma instrução do fornecedor, mas da natureza das permissões que a própria documentação do produto oficial descreve para microfone, acessibilidade e captura de ecrã. 
+
+Operação local, hardware e custos
+A Wispr Flow oficial tem requisitos do lado do cliente relativamente modestos — por exemplo, macOS 12+ ou Windows 10/11, 8 GB de RAM recomendados e algumas centenas de megabytes livres — porque a transcrição é tratada na cloud. Isso está em linha com a sua própria documentação de requisitos e com a página de privacidade, que afirma que a transcrição “happens in the cloud”. Num clone local, o cenário muda: o teu computador deixa de ser apenas cliente e passa a ser também motor de ASR e, opcionalmente, de LLM. 
+
+Opção de execução	macOS	Windows	Linux
+Shell nativo + backend em venv	Melhor opção	Melhor opção	Boa para desenvolvimento, mas o produto oficial nem sequer tem app Linux nativa observável
+Shell nativo + backend em Docker	Boa	Boa	Boa
+Tudo em Docker	Má para permissões de sistema	Má para permissões de sistema	Só aceitável para partes sem hotkeys/acessibilidade
+WSL	Não aplicável	Útil para backend, não para inserção global/desktop shell	—
+
+A própria documentação oficial confirma que não existe aplicação Linux nativa e que, em WSL/VM, o produto depende de atalhos de “paste last transcript” em vez de integração directa. Isso reforça a minha recomendação: se queres um clone para uso pessoal robusto, mira macOS e Windows primeiro; Linux pode ser alvo posterior, talvez até com Tauri para reduzir atrito. 
+
+Requisitos de hardware recomendados para o clone local
+Os valores abaixo são estimativas de engenharia, não requisitos oficiais do fornecedor.
+
+Perfil	CPU / GPU	RAM	Disco	Resultado esperado
+Mínimo funcional	CPU moderna 4–6 núcleos; sem GPU dedicada	16 GB	15–25 GB	Ditado local viável com modelo ASR pequeno; “Command Mode” lento
+Recomendado	CPU 8+ núcleos ou Apple Silicon Pro; GPU 8 GB VRAM opcional	32 GB	30–60 GB	Boa experiência diária com ASR quase em tempo real e LLM 7B quantizado
+Confortável / premium	CPU 10+ núcleos e GPU 12–16 GB VRAM, ou Apple Silicon Max	64 GB	60–120 GB	Melhor latência, ASR multilingue mais forte e reescrita mais fluida
+
+Comparação entre o cliente oficial observado e o clone local
+Dimensão	Cliente oficial observado	Clone local proposto
+Onde ocorre a transcrição	Cloud 
+No teu computador
+RAM recomendada	8 GB no desktop oficial 
+16–32 GB, idealmente
+Disco	~200–500 MB para a app oficial, dependendo do SO 
+15–60+ GB por causa de modelos ASR/LLM
+Dependência de Internet	Necessária no produto observado 
+Opcional; o objectivo é funcionar offline
+Privacidade	Modo privado disponível, mas com infra cloud e analytics observados 
+Pode ser 100% local e sem telemetria
+
+Custos estimados
+As estimativas abaixo também são minhas e devem ser lidas como bandas indicativas, não cotações de mercado nem preços do fornecedor.
+
+Cenário	Custo inicial	Custo recorrente	Comentário
+Reaproveitar portátil actual	€0–€150	~€0	O maior custo pode ser apenas um microfone melhor
+Desktop com GPU média	€300–€800 incremental	~€0	Incremento razoável se quiseres ditado + LLM local mais rápido
+Solução híbrida com API opcional	€0–€150	variável	Só faz sentido se aceitares perder o objectivo “local-first”
+Microfone externo decente	€40–€180	€0	Pode melhorar mais a precisão do que um upgrade marginal de CPU
+
+Se mantiveres o sistema 100% local, o custo recorrente pode ser praticamente nulo, excluindo electricidade. Para o teu caso de uso pessoal, eu não recomendo replicar pagamentos, analytics, CRM, SSO, ou a teia SaaS observada na solução oficial; essas dependências são desnecessárias num clone doméstico. O próprio help center lista processadores terceiros para autenticação, pagamentos, analytics e enterprise que não acrescentam valor num ambiente monoutilizador local. 
+
+Testes e manutenção
+A estratégia de testes deve ser construída para duas coisas: latência real e degradações subtis de texto. Em produtos deste tipo, os maiores regressions quase nunca são “a app não abre”; são “agora deixou de respeitar nomes próprios”, “a colagem falha em certo editor”, “o modelo ficou mais lento”, ou “o transform começou a inventar conteúdo”.
+
+Eu faria cinco camadas de validação:
+
+Camada	O que validar	Ferramentas sugeridas
+Unit tests	regras de formatação, snippets, dicionário, classificação de apps	pytest, vitest
+Integration tests	fluxo áudio → transcript → inserção → histórico	pytest, mocks de áudio, fixtures
+UI tests	Hub, Scratchpad, diffs, notificações, wizard de permissões	playwright no frontend
+Golden-set de áudio	PT-PT, EN, code dictation, fala hesitante, ruído moderado	pacote fixo de WAVs e transcrições esperadas
+Performance tests	p50/p95 de latência, uso de CPU, RAM, tempo de cold start	script próprio + logs locais
+
+A validação funcional mínima que eu exigiria antes de uso diário seria esta:
+
+100 amostras curtas em PT-PT.
+100 amostras curtas em inglês.
+30 amostras com autocorreção verbal (“não, espera…”, “às 5, não, às 6”).
+30 amostras em apps diferentes: editor simples, browser, Slack/Discord/Teams, Google Docs, VS Code.
+Testes de retenção: “24h”, “14 dias”, “nunca guardar”.
+Testes “sem rede”: confirmar que a app não tenta sair para a Internet em modo local-only.
+A estratégia de manutenção deve ser conservadora:
+
+Versionar modelos em vez de usar sempre latest.
+Guardar benchmarks por versão do modelo.
+Separar configurações do utilizador de dados históricos.
+Ter migrações SQLite simples e reversíveis.
+Exportar/importar dicionário, snippets e notas.
+Desligar telemetria por defeito.
+Fazer backups locais de DB e notas.
+Em termos de UX, vale a pena copiar algumas políticas sensatas observadas no produto oficial: histórico local por dispositivo; limpeza automática de áudio antigo; clipboard fallback; e políticas claras de armazenamento local. A documentação do fornecedor mostra precisamente que certas peças já são locais, que o histórico nem sequer sincroniza, e que há modos “store locally”, “auto-delete 24h” e “never store locally”. 
+
+Licenciamento, riscos e alternativas open source
+Aqui a recomendação mais importante é jurídica e de engenharia ao mesmo tempo: faz uma implementação clean-room. Ou seja, usa apenas comportamento observável, documentação pública e componentes open source teus. Não reutilizes nome, branding, textos de marketing, screenshots, ícones, ficheiros de instalação, auto-updater, assets de UI ou quaisquer materiais proprietários. E não tentes reproduzir endpoints privados, tráfego autenticado, chaves, nem comportamento inferido por descompilação. A página oficial de privacidade e segurança, o trust center e o ecossistema de enterprise mostram que o produto opera dentro de um conjunto próprio de políticas, contratos e controlos; replicá-lo funcionalmente para uso pessoal é uma coisa, mexer em artefactos proprietários é outra. 
+
+Os principais riscos são estes:
+
+Risco	Nível	Mitigação
+Reutilização de copy/branding/UI proprietária	Alto	Branding e assets teus desde o dia 1
+Reverse engineering de binários, APIs privadas ou tráfego autenticado	Alto	Não fazer; basear tudo em observação pública
+Licenças dos modelos	Médio	Verificar licença de cada peso antes de redistribuir ou empacotar
+Vazamento de contexto de ecrã	Alto	“Context awareness” desligável, limites rígidos e processamento local
+Retenção excessiva de áudio/texto	Médio	Modos 24h/14d/nunca guardar, com purge automático
+Colagens em campos sensíveis	Alto	Lista de exclusão para password/PIN/numeric-only/banking-like
+
+A própria documentação oficial mostra preocupação explícita com campos sensíveis, apps bancárias, retenção local, opções de eliminação e limites por plataforma. Vale a pena incorporar exactamente essa filosofia de defesa no teu clone. 
+
+Alternativas open source e repositórios relevantes
+Não encontrei, nesta passagem, uma única alternativa open source que replique todo o envelope observado da Wispr Flow — especialmente ditado global cross-app + estilos contextuais + IDE awareness + notes + sync + enterprise. O caminho realista é compor blocos open source maduros. A tabela abaixo é, por isso, mais útil do que procurar um “clone completo”.
+
+Papel no teu sistema	Projecto / repo
+ASR base de referência	urlopenai/whisperhttps://github.com/openai/whisper
+ASR local eficiente em C/C++	urlggerganov/whisper.cpphttps://github.com/ggerganov/whisper.cpp
+ASR rápido com CTranslate2	urlSYSTRAN/faster-whisperhttps://github.com/SYSTRAN/faster-whisper
+VAD simples	urlsnakers4/silero-vadhttps://github.com/snakers4/silero-vad
+Runtime local de LLM com UX simples	urlollama/ollamahttps://github.com/ollama/ollama
+Runtime local de LLM de baixo nível	urlggerganov/llama.cpphttps://github.com/ggerganov/llama.cpp
+Shell desktop mais próximo do observado	urlelectron/electronhttps://github.com/electron/electron
+Shell desktop mais leve	urltauri-apps/taurihttps://github.com/tauri-apps/tauri
+Backend auth/storage self-host, se um dia precisares	urlsupabase/supabasehttps://github.com/supabase/supabase
+Motor de STT alternativo mais leve	urlalphacep/vosk-apihttps://github.com/alphacep/vosk-api
+
+Se eu tivesse de escolher um conjunto “mais prático” para começares já, seria:
+
+faster-whisper para ASR;
+silero-vad para VAD;
+ollama com um modelo instruct pequeno/quantizado para Command Mode;
+Electron + React para o shell;
+FastAPI + SQLite para orquestração e armazenamento.
+Se o teu objectivo for mínima pegada, trocaria apenas Electron por Tauri.
+
+Questões em aberto e limites desta análise
+Há pontos que não estão directamente observáveis nas fontes públicas e, por honestidade técnica, devem ser tratados como não especificados:
+
+stack exacta do frontend web público da Wispr Flow;
+stack exacta das apps iOS e Android;
+prompts internos, cadeias de prompts e routing exacto entre modelos;
+esquema de base de dados real;
+políticas internas completas de ToS relativamente a reverse engineering, para além do que é prudentemente inferível;
+feature flags e estado real de algumas áreas em beta ou não publicadas, como “Transforms”, “Focus Mode” e o subsistema de calendário/meeting recorder. 
+Por isso, a reconstrução que proponho é um plano de engenharia para uma alternativa funcional, não uma reprodução bit-a-bit do produto. Para uso pessoal e local, isso é uma vantagem: permite-te ficar com as partes que interessam — velocidade de ditado, boas inserções, notas, dicionário, snippets, estilos e reescrita — sem herdares a complexidade SaaS e os riscos legais desnecessários do original.
